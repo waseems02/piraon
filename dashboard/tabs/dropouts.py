@@ -102,38 +102,3 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
                     st.plotly_chart(fig, use_container_width=True)
                 else:
                     st.dataframe(pivot, use_container_width=True)
-
-    st.markdown("---")
-
-    with section("נאמנים — כמות ושיעור נשירה בקבוצה זו", key="dr_neem") as (side, main, view):
-        with side:
-            q = st.text_input("חיפוש נאמן", key="dr_search")
-            min_cases = st.slider("מינימום תיקים", 1, 200, 5, key="dr_neeman_min")
-        top = (
-            df.groupby("neeman")
-            .agg(תיקים=("num_tik", "count"), נשירות=("is_dropout", "sum"))
-            .reset_index()
-            .rename(columns={"neeman": "נאמן"})
-        )
-        top["שיעור נשירה %"] = (top["נשירות"] / top["תיקים"] * 100).round(1)
-        if q:
-            top = top[top["נאמן"].fillna("").str.contains(q, na=False)]
-        top = top[top["תיקים"] >= min_cases].sort_values("שיעור נשירה %", ascending=False)
-        with main:
-            if top.empty:
-                st.caption("אין נאמנים לפי הפילטרים.")
-            elif view == "chart":
-                fig = px.bar(top.head(20), x="נאמן", y="שיעור נשירה %",
-                             text="שיעור נשירה %", color="שיעור נשירה %",
-                             hover_data=["תיקים", "נשירות"],
-                             color_continuous_scale="Reds")
-                fig.update_layout(height=300, xaxis_title="", coloraxis_showscale=False,
-                                  xaxis_tickangle=0)
-                st.plotly_chart(fig, use_container_width=True)
-            else:
-                styled_dataframe(top, column_config={
-                    "שיעור נשירה %": st.column_config.ProgressColumn(
-                        "שיעור נשירה %", format="%.1f%%", min_value=0, max_value=100),
-                    "תיקים": st.column_config.NumberColumn("תיקים", format="%d"),
-                    "נשירות": st.column_config.NumberColumn("נשירות", format="%d"),
-                })

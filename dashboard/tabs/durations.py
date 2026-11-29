@@ -162,9 +162,12 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
                 bucket_df.columns = ["קבוצת תשלום", "תיקים"]
                 bucket_df["אחוז %"] = (bucket_df["תיקים"] / bucket_df["תיקים"].sum() * 100).round(1)
                 if view == "chart":
-                    fig = px.bar(bucket_df, x="קבוצת תשלום", y="תיקים",
-                                 text="תיקים", color="קבוצת תשלום")
+                    fig = px.bar(bucket_df, x="קבוצת תשלום", y="אחוז %",
+                                 text=bucket_df["אחוז %"].map("{:.1f}%".format),
+                                 color="קבוצת תשלום",
+                                 hover_data={"אחוז %": ":.1f", "תיקים": ":,"})
                     fig.update_layout(height=260, showlegend=False, xaxis_title="")
+                    fig.update_yaxes(ticksuffix="%", title_text="")
                     wrap_x_labels(fig)
                     st.plotly_chart(fig, use_container_width=True)
                 else:

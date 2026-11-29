@@ -46,6 +46,10 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
 
     st.markdown("---")
 
+    _render_filtered_trustees(df, df_neemanim)
+
+    st.markdown("---")
+
     with section("דירוג נאמנים לפי שיעור נשירה", key="tr_rank") as (side, main, view):
         with side:
             min_cases = st.slider("מינימום תיקים", 1, max_cases, 30, step=5, key="tr_min")
@@ -276,3 +280,52 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
                         "תיקים": st.column_config.NumberColumn("תיקים", format="%d"),
                     })
 
+
+
+def _render_filtered_trustees(df: pd.DataFrame, df_neemanim: pd.DataFrame):
+    """Trustees in the cases that pass the global filters (moved here from the
+    dropouts tab), with pct_150 from the trustees Excel file alongside."""
+    with section("נאמנים — כמות ושיעור נשירה בקבוצה זו", key="tr_neem") as (side, main, view):
+        with side:
+            q = st.text_input("חיפוש נאמן", key="tr_neem_search")
+            min_cases = st.slider("מינימום תיקים", 1, 200, 5, key="tr_neem_min")
+        st.caption(
+            "תיקים ונשירות — לפי הסינון הגלובלי בצד. "
+            "% תשלום ₪150 — כפי שמופיע בקובץ הנאמנים (pct_150), על כל תיקי הנאמן 2015–2022, "
+            "ולכן אינו משתנה לפי הסינון."
+        )
+        top = (
+            df.groupby("neeman")
+            .agg(תיקים=("num_tik", "count"), נשירות=("is_dropout", "sum"))
+            .reset_index()
+            .rename(columns={"neeman": "נאמן"})
+        )
+        top["שיעור נשירה %"] = (top["נשירות"] / top["תיקים"] * 100).round(1)
+        if "pct_150" in df_neemanim.columns:
+            pct = df_neemanim[["full_name_neeman", "pct_150"]].rename(
+                columns={"full_name_neeman": "נאמן"})
+            top = top.merge(pct, on="נאמן", how="left")
+            top["% תשלום ₪150"] = (top.pop("pct_150") * 100).round(1)
+        if q:
+            top = top[top["נאמן"].fillna("").str.contains(q, case=False, regex=False)]
+        top = top[top["תיקים"] >= min_cases].sort_values("שיעור נשירה %", ascending=False)
+        hover = [c for c in ["תיקים", "נשירות", "% תשלום ₪150"] if c in top.columns]
+        with main:
+            if top.empty:
+                st.caption("אין נאמנים לפי הפילטרים.")
+            elif view == "chart":
+                fig = px.bar(top.head(20), x="נאמן", y="שיעור נשירה %",
+                             text="שיעור נשירה %", color="שיעור נשירה %",
+                             hover_data=hover, color_continuous_scale="Reds")
+                fig.update_layout(height=300, xaxis_title="", coloraxis_showscale=False,
+                                  xaxis_tickangle=0)
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.dataframe(top, use_container_width=True, hide_index=True, column_config={
+                    "שיעור נשירה %": st.column_config.ProgressColumn(
+                        "שיעור נשירה %", format="%.1f%%", min_value=0, max_value=100),
+                    "% תשלום ₪150": st.column_config.ProgressColumn(
+                        "% תשלום ₪150", format="%.1f%%", min_value=0, max_value=100),
+                    "תיקים": st.column_config.NumberColumn("תיקים", format="%d"),
+                    "נשירות": st.column_config.NumberColumn("נשירות", format="%d"),
+                })
