@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import styled_dataframe, wrap_text
+from ui import styled_dataframe, wrap_text, explain
 
 
 DIMENSIONS = {
@@ -16,7 +16,7 @@ DIMENSIONS = {
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
     "נכות כללית": "nechut_label",
-    "קבוצת תשלום ראשון": "first_payment_bin",
+    "צו לפתיחת הליכים": "last_payment_bin",
     "קבוצת שכר": "income_salery_bin",
 }
 
@@ -71,10 +71,12 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
     with c1:
         row_label = st.selectbox("שורה", list(DIMENSIONS.keys()), index=0, key="ct_row")
+        explain(DIMENSIONS.get(row_label))
     with c2:
         col_options = [k for k in DIMENSIONS.keys() if k != row_label]
         col_label = st.selectbox("עמודה", col_options,
                                  index=min(2, len(col_options) - 1), key="ct_col")
+        explain(DIMENSIONS.get(col_label))
     with c3:
         agg_label = st.selectbox("אגרגציה", list(AGG_MODES.keys()), key="ct_agg")
     with c4:

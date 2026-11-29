@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, styled_dataframe, wrap_x_labels
+from ui import section, styled_dataframe, wrap_x_labels, explain
 
 
 DIMENSIONS = {
@@ -15,7 +15,7 @@ DIMENSIONS = {
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
     "נכות כללית": "nechut_label",
-    "קבוצת תשלום ראשון": "first_payment_bin",
+    "צו לפתיחת הליכים": "last_payment_bin",
     "קבוצת שכר": "income_salery_bin",
 }
 
@@ -47,6 +47,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("שיעור נשירה לפי חתך", key="dr_by_dim") as (side, main, view):
         with side:
             dim_label = st.selectbox("פילוח לפי", list(DIMENSIONS.keys()), key="dr_dim")
+            explain(DIMENSIONS.get(dim_label))
             min_n = st.slider("מינימום תיקים בקבוצה", 5, 200, 10, key="dr_minn")
         dim = DIMENSIONS[dim_label]
         agg = (
@@ -79,7 +80,9 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("Heatmap דו־מימדי — שיעור נשירה", key="dr_hm") as (side, main, view):
         with side:
             d1 = st.selectbox("ציר Y", list(DIMENSIONS.keys()), index=0, key="dr_hm1")
+            explain(DIMENSIONS.get(d1))
             d2 = st.selectbox("ציר X", list(DIMENSIONS.keys()), index=1, key="dr_hm2")
+            explain(DIMENSIONS.get(d2))
         with main:
             if d1 == d2:
                 st.caption("בחר שני מימדים שונים.")

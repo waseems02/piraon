@@ -20,7 +20,7 @@ NEEMANIM_CACHE = DATA_DIR / ".df_neemanim_anon_211026.parquet"
 
 # app.py compares this to its own constant and re-imports this module (and
 # the tabs) if a server process is still holding an older copy in memory.
-DATA_VERSION = "211026-4"
+DATA_VERSION = "211026-6"
 
 CUTOFF_DATE = pd.Timestamp("2026-03-15")
 
@@ -179,7 +179,7 @@ def load_neemanim() -> pd.DataFrame:
     agg = d.groupby("neeman").agg(
         total_valid_cases=("num_tik", "count"),
         bitul_cases_full=("is_dropout", "sum"),
-        pct_150=("first_payment", lambda s: (s == 150).mean()),
+        pct_150=("last_payment", lambda s: (s == 150).mean()),
         pct_siyua=("is_siyua_bin", "mean"),
         pct_arab=("is_arab", "mean"),
     ).reset_index().rename(columns={"neeman": "full_name_neeman"})

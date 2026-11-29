@@ -10,15 +10,16 @@ import plotly.io as pio
 # modules in memory.  After a data/code update a long-lived server can keep
 # running the old loader (it crashed looking for the removed 121026 file), so
 # drop stale project modules once and import them fresh.
-_DATA_VERSION = "211026-4"
+_DATA_VERSION = "211026-6"
 _loaded = sys.modules.get("data_loader")
 if _loaded is not None and getattr(_loaded, "DATA_VERSION", None) != _DATA_VERSION:
     for _name in [n for n in sys.modules
-                  if n == "data_loader" or n == "tabs" or n.startswith("tabs.")]:
+                  if n in ("data_loader", "ui", "tabs") or n.startswith("tabs.")]:
         del sys.modules[_name]
     st.cache_data.clear()
 
 from data_loader import load_flat, load_neemanim, apply_filters, AGE_UNKNOWN
+from ui import glossary
 from tabs import home, overview, dropouts, completions, risk_factors, durations, trustees, data_table, crosstab
 
 
@@ -600,6 +601,7 @@ def _show_common_header():
         "תאריכי לידה הוסרו. כל הזיהויים בטבלאות, בתרשימים "
         "ובחיפוש מתייחסים למזהים אלה בלבד — לא לשמות אמיתיים."
     )
+    glossary()
 
 
 if selected_tab == "בית":

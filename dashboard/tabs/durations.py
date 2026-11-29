@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, styled_dataframe, wrap_x_labels
+from ui import section, styled_dataframe, wrap_x_labels, explain
 
 
 DIMENSIONS = {
@@ -15,7 +15,7 @@ DIMENSIONS = {
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
     "נכות כללית": "nechut_label",
-    "קבוצת תשלום ראשון": "first_payment_bin",
+    "צו לפתיחת הליכים": "last_payment_bin",
 }
 
 
@@ -52,6 +52,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("התפלגות משך שלב ביניים", key="du_dist") as (side, main, view):
         with side:
             dim_label = st.selectbox("פילוח לפי", ["ללא"] + list(DIMENSIONS.keys()), key="du_dim")
+            explain(DIMENSIONS.get(dim_label))
             # Boxplot is the default view; the histogram is the alternative.
             chart_type = st.radio("סוג גרף", ["Boxplot", "היסטוגרמה"], key="du_ct")
         with main:
@@ -108,6 +109,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("מסלול מהיר — מה מייחד תיקים שסיימו מתחת לחציון?", key="du_fast") as (side, main, view):
         with side:
             dim_label = st.selectbox("השווה לפי", list(DIMENSIONS.keys()), key="du_cmp")
+            explain(DIMENSIONS.get(dim_label))
         dim = DIMENSIONS[dim_label]
         fast = have[have["duration_stage1_months"] <= median_d]
         slow = have[have["duration_stage1_months"] > median_d]
@@ -134,12 +136,13 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
 
     st.markdown("---")
 
-    with section("תשלום ראשון — התפלגות בקבוצות", key="du_pay") as (side, main, view):
+    with section("צו לפתיחת הליכים — התפלגות בקבוצות", key="du_pay") as (side, main, view):
         st.caption(
+            "גובה התשלום החודשי בצו התשלומים האחרון. "
             "המצגת מנתחת קבוצות תשלום 0 / 150 / 151–500 / 501–1,000 / 1,001+ (עמודים 6, 9–10)."
         )
-        fp_nonzero = df[df["first_payment"] > 0]["first_payment"]
-        zero_share = (df["first_payment"] == 0).mean() * 100
+        fp_nonzero = df[df["last_payment"] > 0]["last_payment"]
+        zero_share = (df["last_payment"] == 0).mean() * 100
 
         c1, c2, c3 = st.columns(3)
         c1.metric("% תשלום 0", f"{zero_share:.1f}%")
@@ -150,10 +153,11 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
             if len(fp_nonzero) == 0:
                 st.caption("אין תשלומים > 0 בפילטר.")
             else:
-                bins = [-1, 0, 150, 500, 1000, 2000, 100000]
+                # Open-ended top bin: amounts reach ₪500,000 and must not drop out.
+                bins = [-1, 0, 150, 500, 1000, 2000, float("inf")]
                 labels = ["₪0", "₪1–150", "₪151–500", "₪501–1,000",
                           "₪1,001–2,000", "₪2,001+"]
-                buckets = pd.cut(df["first_payment"], bins=bins, labels=labels, right=True)
+                buckets = pd.cut(df["last_payment"], bins=bins, labels=labels, right=True)
                 bucket_df = buckets.value_counts().reindex(labels).reset_index()
                 bucket_df.columns = ["קבוצת תשלום", "תיקים"]
                 bucket_df["אחוז %"] = (bucket_df["תיקים"] / bucket_df["תיקים"].sum() * 100).round(1)

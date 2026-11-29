@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, styled_dataframe, wrap_x_labels
+from ui import section, styled_dataframe, wrap_x_labels, explain
 
 
 DIMENSIONS = {
@@ -14,7 +14,7 @@ DIMENSIONS = {
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
     "נכות כללית": "nechut_label",
-    "קבוצת תשלום ראשון": "first_payment_bin",
+    "צו לפתיחת הליכים": "last_payment_bin",
 }
 
 
@@ -43,6 +43,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("התפלגות תוצאות לפי מימד", key="cp_dist") as (side, main, view):
         with side:
             dim_label = st.selectbox("פילוח לפי", list(DIMENSIONS.keys()), key="cp_dim")
+            explain(DIMENSIONS.get(dim_label))
             norm = st.radio("תצוגה", ["מספרים", "אחוזים"], key="cp_norm")
         dim = DIMENSIONS[dim_label]
         ct = df.groupby([dim, "outcome"]).size().reset_index(name="תיקים")
@@ -78,6 +79,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("הפטר לאלתר מול הפטר רגיל — פרופיל", key="cp_cmp") as (side, main, view):
         with side:
             compare_dim_label = st.selectbox("מימד השוואה", list(DIMENSIONS.keys()), key="cp_cmp_dim")
+            explain(DIMENSIONS.get(compare_dim_label))
         compare_dim = DIMENSIONS[compare_dim_label]
 
         def dist(sub, name):

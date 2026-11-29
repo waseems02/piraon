@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, styled_dataframe, wrap_x_labels
+from ui import section, styled_dataframe, wrap_x_labels, explain
 
 
 DIMENSIONS = {
@@ -14,7 +14,7 @@ DIMENSIONS = {
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
     "נכות כללית": "nechut_label",
-    "קבוצת תשלום ראשון": "first_payment_bin",
+    "צו לפתיחת הליכים": "last_payment_bin",
     "קבוצת שכר": "income_salery_bin",
 }
 
@@ -38,7 +38,9 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("Cross-tab דו־מימדי — שיעור נשירה בכל שילוב", key="rf_cross") as (side, main, view):
         with side:
             d1_label = st.selectbox("מימד ראשון", list(DIMENSIONS.keys()), index=0, key="rf_d1")
+            explain(DIMENSIONS.get(d1_label))
             d2_label = st.selectbox("מימד שני", list(DIMENSIONS.keys()), index=1, key="rf_d2")
+            explain(DIMENSIONS.get(d2_label))
             min_n = st.slider("מינימום תיקים בקבוצה", 1, 100, 5, key="rf_minn")
         with main:
             if d1_label == d2_label:

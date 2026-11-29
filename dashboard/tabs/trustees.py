@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, wrap_text
+from ui import section, wrap_text, explain
 
 
 X_OPTIONS = {
@@ -129,7 +129,9 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
         with side:
             min_cases2 = st.slider("מינימום תיקים", 1, max_cases, 30, step=5, key="tr_min2")
             x_label = st.selectbox("ציר X", list(X_OPTIONS.keys()), key="tr_x")
+            explain(X_OPTIONS.get(x_label))
             color_label = st.selectbox("צבע לפי", list(COLOR_OPTIONS.keys()), key="tr_color")
+            explain(COLOR_OPTIONS.get(color_label))
         x_axis = X_OPTIONS[x_label]
         color_by = COLOR_OPTIONS[color_label]
         dn2 = df_neemanim[df_neemanim["total_valid_cases"] >= min_cases2].copy()
@@ -184,6 +186,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
             min_cases3 = st.slider("מינימום תיקים", 1, max_cases, 30, step=5, key="tr_min3")
             color_label_150 = st.selectbox("צבע לפי",
                                            list(color_options_150.keys()), key="tr_color_150")
+            explain(color_options_150.get(color_label_150))
         color_by_150 = color_options_150[color_label_150]
         dn3 = df_neemanim[df_neemanim["total_valid_cases"] >= min_cases3].copy()
         with main:

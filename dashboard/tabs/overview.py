@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, styled_dataframe, wrap_x_labels
+from ui import section, styled_dataframe, wrap_x_labels, explain
 
 
 DIMENSIONS = {
@@ -15,7 +15,7 @@ DIMENSIONS = {
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
     "נכות כללית": "nechut_label",
-    "קבוצת תשלום ראשון": "first_payment_bin",
+    "צו לפתיחת הליכים": "last_payment_bin",
     "קבוצת שכר": "income_salery_bin",
 }
 
@@ -51,6 +51,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     with section("פילוח כללי — לפי מימד לבחירה", key="ov_dist") as (side, main, view):
         with side:
             dim_label = st.selectbox("פילוח לפי", list(DIMENSIONS.keys()), key="ov_dim")
+            explain(DIMENSIONS.get(dim_label))
             chart_type = st.radio("סוג גרף", ["עמודות", "עוגה"], key="ov_chart")
         dim = DIMENSIONS[dim_label]
         counts = df[dim].value_counts(dropna=False).reset_index()
