@@ -54,7 +54,8 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
             explain(DIMENSIONS.get(dim_label))
             chart_type = st.radio("סוג גרף", ["עמודות", "עוגה"], key="ov_chart")
         dim = DIMENSIONS[dim_label]
-        counts = df[dim].value_counts(dropna=False).reset_index()
+        # Gender has no "לא ידוע" bar; other dimensions keep their unknowns.
+        counts = df[dim].value_counts(dropna=(dim == "gender_label")).reset_index()
         counts.columns = [dim_label, "תיקים"]
         if counts[dim_label].isna().any():
             counts[dim_label] = counts[dim_label].astype(object).fillna("לא ידוע")
@@ -108,14 +109,14 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
 
     st.markdown("---")
 
-    with section("התפלגות תוצאה בסוף התהליך", key="ov_outcome") as (side, main, view):
+    with section("התפלגות סטטוס בסוף התהליך מרץ 2026", key="ov_outcome") as (side, main, view):
         o = df["outcome"].value_counts().reset_index()
-        o.columns = ["תוצאה", "תיקים"]
+        o.columns = ["סטטוס", "תיקים"]
         o["אחוז %"] = (o["תיקים"] / o["תיקים"].sum() * 100).round(1)
         with main:
             if view == "chart":
-                fig = px.bar(o, x="תוצאה", y="תיקים",
-                             text=o["אחוז %"].astype(str) + "%", color="תוצאה")
+                fig = px.bar(o, x="סטטוס", y="תיקים",
+                             text=o["אחוז %"].astype(str) + "%", color="סטטוס")
                 fig.update_layout(showlegend=False, height=290)
                 wrap_x_labels(fig)
                 st.plotly_chart(fig, use_container_width=True)

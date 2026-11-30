@@ -10,7 +10,7 @@ DIMENSIONS = {
     "מחוז": "mahoz",
     "מגדר": "gender_label",
     "שנת פתיחה": "year",
-    "תוצאה": "outcome",
+    "סטטוס": "outcome",
     "קבוצת גיל": "age_bin",
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
@@ -23,8 +23,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     st.subheader("משך זמן ותשלומים")
     st.caption(
         "יעד בחוק: שלב ביניים — 12 חודשים; שלב ב' — 36 חודשים. "
-        "שלב ביניים נמדד מצו פתיחת הליכים ועד צו שיקום או הפטר. "
-        "במצגת, על תת־קבוצה של תיקים ותיקים: חציון לצו שיקום — 22 חודשים; להפטר — 52."
+        "שלב ביניים נמדד מצו פתיחת הליכים ועד צו שיקום או הפטר."
     )
 
     if df.empty:
@@ -138,8 +137,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
 
     with section("צו לפתיחת הליכים — התפלגות בקבוצות", key="du_pay") as (side, main, view):
         st.caption(
-            "גובה התשלום החודשי בצו התשלומים האחרון. "
-            "המצגת מנתחת קבוצות תשלום 0 / 150 / 151–500 / 501–1,000 / 1,001+ (עמודים 6, 9–10)."
+            "גובה התשלום החודשי בצו התשלומים האחרון."
         )
         fp_nonzero = df[df["last_payment"] > 0]["last_payment"]
         zero_share = (df["last_payment"] == 0).mean() * 100

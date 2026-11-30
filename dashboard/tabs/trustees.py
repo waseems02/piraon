@@ -23,7 +23,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     st.subheader("נאמנים — שיעורי נשירה")
     st.caption(
         "דירוג נאמנים לפי שיעור הנשירה (ביטול לפני צו שיקום) בתיקיהם. "
-        "ניתן לסנן לפי מינימום תיקים ולחפש לפי שם."
+        "ניתן לסנן לפי מינימום תיקים."
     )
 
     if df_neemanim.empty:
@@ -54,11 +54,8 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
         with side:
             min_cases = st.slider("מינימום תיקים", 1, max_cases, 30, step=5, key="tr_min")
             top_n = st.slider("Top N להצגה", 10, 40, 20, step=5, key="tr_topn")
-            q = st.text_input("חיפוש שם", key="tr_search")
 
         dn = df_neemanim[df_neemanim["total_valid_cases"] >= min_cases].copy()
-        if q:
-            dn = dn[dn["full_name_neeman"].fillna("").str.contains(q, na=False)]
 
         median_pct = dn["dropout_rate_full"].median() * 100 if len(dn) else 0
 
@@ -235,59 +232,12 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
                             "% ₪150", format="%.1f%%", min_value=0, max_value=100),
                     })
 
-    st.markdown("---")
-
-    with section("טבלת נאמנים מלאה — חיפוש וסינון", key="tr_full") as (side, main, view):
-        with side:
-            q4 = st.text_input("חיפוש שם", key="tr_search_full")
-            min_cases4 = st.slider("מינימום תיקים", 1, max_cases, 1, step=5, key="tr_min4")
-        dn4 = df_neemanim[df_neemanim["total_valid_cases"] >= min_cases4].copy()
-        if q4:
-            dn4 = dn4[dn4["full_name_neeman"].fillna("").str.contains(q4, na=False)]
-
-        display_cols = [
-            "full_name_neeman", "total_valid_cases", "dropout_rate_full",
-            "dropout_rate_2020", "pct_150", "pct_siyua", "pct_arab",
-            "mahoz_באר שבע", "mahoz_חיפה", "mahoz_ירושלים", "mahoz_תל אביב",
-        ]
-        show = dn4[display_cols].copy()
-        for c in ["dropout_rate_full", "dropout_rate_2020", "pct_150", "pct_siyua", "pct_arab",
-                  "mahoz_באר שבע", "mahoz_חיפה", "mahoz_ירושלים", "mahoz_תל אביב"]:
-            show[c] = (show[c] * 100).round(1)
-        show.columns = [
-            "נאמן", "תיקים", "% נשירה כללי", "% נשירה 2020",
-            "% תשלום 150", "% סיוע", "% ערבי",
-            "% ב\"ש", "% חיפה", "% ירושלים", "% ת\"א",
-        ]
-
-        with main:
-            if view == "chart":
-                dist = show[["% נשירה כללי"]].dropna()
-                if not dist.empty:
-                    fig = px.histogram(dist, x="% נשירה כללי", nbins=30)
-                    fig.update_layout(height=280, bargap=0.05)
-                    st.plotly_chart(fig, use_container_width=True)
-                else:
-                    st.caption("אין נתונים.")
-            else:
-                st.dataframe(
-                    show, use_container_width=True, hide_index=True, height=360,
-                    column_config={
-                        "% נשירה כללי": st.column_config.ProgressColumn(
-                            "% נשירה כללי", format="%.1f%%", min_value=0, max_value=100),
-                        "% נשירה 2020": st.column_config.ProgressColumn(
-                            "% נשירה 2020", format="%.1f%%", min_value=0, max_value=100),
-                        "תיקים": st.column_config.NumberColumn("תיקים", format="%d"),
-                    })
-
-
 
 def _render_filtered_trustees(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     """Trustees in the cases that pass the global filters (moved here from the
     dropouts tab), with pct_150 from the trustees Excel file alongside."""
     with section("נאמנים — כמות ושיעור נשירה בקבוצה זו", key="tr_neem") as (side, main, view):
         with side:
-            q = st.text_input("חיפוש נאמן", key="tr_neem_search")
             min_cases = st.slider("מינימום תיקים", 1, 200, 5, key="tr_neem_min")
         st.caption(
             "תיקים ונשירות — לפי הסינון הגלובלי בצד. "
@@ -306,8 +256,6 @@ def _render_filtered_trustees(df: pd.DataFrame, df_neemanim: pd.DataFrame):
                 columns={"full_name_neeman": "נאמן"})
             top = top.merge(pct, on="נאמן", how="left")
             top["% תשלום ₪150"] = (top.pop("pct_150") * 100).round(1)
-        if q:
-            top = top[top["נאמן"].fillna("").str.contains(q, case=False, regex=False)]
         top = top[top["תיקים"] >= min_cases].sort_values("שיעור נשירה %", ascending=False)
         hover = [c for c in ["תיקים", "נשירות", "% תשלום ₪150"] if c in top.columns]
         with main:

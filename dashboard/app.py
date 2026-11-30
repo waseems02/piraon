@@ -10,7 +10,7 @@ import plotly.io as pio
 # modules in memory.  After a data/code update a long-lived server can keep
 # running the old loader (it crashed looking for the removed 121026 file), so
 # drop stale project modules once and import them fresh.
-_DATA_VERSION = "211026-7"
+_DATA_VERSION = "211026-9"
 _loaded = sys.modules.get("data_loader")
 if _loaded is not None and getattr(_loaded, "DATA_VERSION", None) != _DATA_VERSION:
     for _name in [n for n in sys.modules
@@ -560,7 +560,7 @@ genders = sorted(df_flat["gender_label"].dropna().unique().tolist())
 selected_genders = st.sidebar.multiselect("מגדר", genders, default=genders)
 
 statuses = sorted(df_flat["status_d_15032026"].dropna().unique().tolist())
-selected_statuses = st.sidebar.multiselect("סטטוס תיק", statuses, default=statuses)
+selected_statuses = st.sidebar.multiselect("סטטוס במערכת", statuses, default=statuses)
 
 sectors = sorted(df_flat["sector_label"].dropna().unique().tolist())
 selected_sectors = st.sidebar.multiselect("מגזר", sectors, default=sectors)

@@ -17,6 +17,19 @@ DIMENSIONS = {
     "צו לפתיחת הליכים": "last_payment_bin",
 }
 
+# Order runs from success to dropout to open, with matching colours:
+# greens = discharge, reds = cancellation, greys = still open.
+OUTCOME_ORDER = ["הפטר לאלתר", "הפטר", "ביטול לאחר צו שיקום",
+                 "ביטול לפני צו שיקום", "פתוח — צו שיקום", "פתוח — שלב ביניים"]
+OUTCOME_COLORS = {
+    "הפטר לאלתר": "#2e7d32",
+    "הפטר": "#81c784",
+    "ביטול לאחר צו שיקום": "#ef9a9a",
+    "ביטול לפני צו שיקום": "#c62828",
+    "פתוח — צו שיקום": "#5c7cfa",
+    "פתוח — שלב ביניים": "#adb5bd",
+}
+
 
 def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     st.subheader("מסיימים בהצלחה — מסלולי סיום")
@@ -40,35 +53,52 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
 
     st.markdown("---")
 
-    with section("התפלגות תוצאות לפי מימד", key="cp_dist") as (side, main, view):
+    with section("התפלגות סטטוס לפי מימד", key="cp_dist") as (side, main, view):
         with side:
             dim_label = st.selectbox("פילוח לפי", list(DIMENSIONS.keys()), key="cp_dim")
             explain(DIMENSIONS.get(dim_label))
-            norm = st.radio("תצוגה", ["מספרים", "אחוזים"], key="cp_norm")
         dim = DIMENSIONS[dim_label]
         ct = df.groupby([dim, "outcome"]).size().reset_index(name="תיקים")
-        if norm == "אחוזים":
-            totals = ct.groupby(dim)["תיקים"].transform("sum")
-            ct["ערך"] = (ct["תיקים"] / totals * 100).round(1)
-            y_title = "%"
-        else:
-            ct["ערך"] = ct["תיקים"]
-            y_title = "תיקים"
+        totals = ct.groupby(dim)["תיקים"].transform("sum")
+        ct["ערך"] = (ct["תיקים"] / totals * 100).round(1)
+        ct[dim] = ct[dim].astype(str)
+        # Hide labels on thin slices so the bars stay readable.
+        ct["תווית"] = ct["ערך"].map(lambda v: f"{v:.0f}%" if v >= 5 else "")
+        present = set(ct["outcome"])
+        order = [o for o in OUTCOME_ORDER if o in present] + \
+                sorted(present - set(OUTCOME_ORDER))
+        categories = list(dict.fromkeys(ct[dim]))
         with main:
             if view == "chart":
-                fig = px.bar(ct, x=dim, y="ערך", color="outcome", barmode="stack",
-                             text="ערך", hover_data=["תיקים"])
-                fig.update_layout(height=300, xaxis_title="", yaxis_title=y_title,
-                                  legend_title="תוצאה")
-                wrap_x_labels(fig)
-                st.plotly_chart(fig, use_container_width=True)
+                fig = px.bar(
+                    ct, y=dim, x="ערך", color="outcome", orientation="h",
+                    barmode="stack", text="תווית",
+                    category_orders={"outcome": order, dim: categories},
+                    color_discrete_map=OUTCOME_COLORS,
+                    custom_data=["outcome", "ערך", "תיקים"],
+                )
+                fig.update_traces(
+                    textposition="inside", insidetextanchor="middle",
+                    textfont=dict(size=12, color="white"),
+                    hovertemplate="%{customdata[0]}<br>%{customdata[1]:.1f}% "
+                                  "(%{customdata[2]:,} תיקים)<extra></extra>",
+                )
+                fig.update_layout(
+                    height=150 + 42 * len(categories),
+                    bargap=0.25, xaxis_title="", yaxis_title="",
+                    # Legend under the chart, clear of the plotly toolbar.
+                    legend=dict(title="", orientation="h", yanchor="top",
+                                y=-0.12, xanchor="center", x=0.5,
+                                font=dict(size=12)),
+                    margin=dict(t=10, b=10, l=10, r=10),
+                )
+                fig.update_xaxes(range=[0, 100], ticksuffix="%", showgrid=False)
+                st.plotly_chart(fig, use_container_width=True,
+                                config={"displayModeBar": False})
             else:
                 pivot = ct.pivot(index=dim, columns="outcome", values="ערך").fillna(0)
-                if norm == "אחוזים":
-                    pivot = pivot.round(1)
-                else:
-                    pivot = pivot.astype(int)
-                    pivot["סה\"כ"] = pivot.sum(axis=1)
+                pivot = pivot[[o for o in order if o in pivot.columns]].round(1)
+                pivot["תיקים"] = ct.groupby(dim)["תיקים"].sum()
                 st.dataframe(pivot, use_container_width=True)
 
     st.markdown("---")
@@ -80,50 +110,64 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
         with side:
             compare_dim_label = st.selectbox("מימד השוואה", list(DIMENSIONS.keys()), key="cp_cmp_dim")
             explain(DIMENSIONS.get(compare_dim_label))
+            cmp_mode = st.radio(
+                "תצוגה", ["הרכב כל מסלול", "שיעור בתוך הקטגוריה"], key="cp_cmp_mode")
+            if cmp_mode == "הרכב כל מסלול":
+                st.caption("מתוך כל תיקי המסלול — כמה אחוזים בכל קטגוריה. "
+                           "כל צבע מסתכם ל־100%.")
+            else:
+                st.caption("מתוך כל התיקים בקטגוריה — כמה אחוזים הסתיימו בכל מסלול. "
+                           "מראה את הסיכוי לכל מסלול.")
         compare_dim = DIMENSIONS[compare_dim_label]
 
         def dist(sub, name):
             if sub.empty:
-                return pd.DataFrame(columns=[compare_dim_label, "%", "תוצאה"])
-            s = (sub[compare_dim].value_counts(normalize=True) * 100).round(1)
-            return pd.DataFrame({compare_dim_label: s.index.astype(str),
-                                 "%": s.values, "תוצאה": name})
+                return pd.DataFrame(columns=[compare_dim_label, "%", "סטטוס", "תיקים"])
+            counts = sub[compare_dim].value_counts()
+            if cmp_mode == "הרכב כל מסלול":
+                base = counts.sum()
+            else:
+                base = df[compare_dim].value_counts().reindex(counts.index)
+            pct = (counts / base * 100).round(1)
+            return pd.DataFrame({compare_dim_label: counts.index.astype(str),
+                                 "%": pct.values, "סטטוס": name,
+                                 "תיקים": counts.values})
 
         comp = pd.concat([dist(imm, "הפטר לאלתר"), dist(hef, "הפטר")])
         with main:
             if comp.empty:
                 st.caption("אין נתונים מ־2 הקטגוריות בפילטר הנוכחי.")
             elif view == "chart":
-                fig = px.bar(comp, x=compare_dim_label, y="%", color="תוצאה",
-                             barmode="group", text="%")
-                fig.update_layout(height=280)
+                fig = px.bar(comp, x=compare_dim_label, y="%", color="סטטוס",
+                             barmode="group", text="%", hover_data=["תיקים"])
+                fig.update_layout(height=280, yaxis_title="%")
                 wrap_x_labels(fig)
                 st.plotly_chart(fig, use_container_width=True)
             else:
-                pivot = comp.pivot(index=compare_dim_label, columns="תוצאה", values="%").fillna(0)
+                pivot = comp.pivot(index=compare_dim_label, columns="סטטוס", values="%").fillna(0)
                 st.dataframe(pivot, use_container_width=True)
 
     st.markdown("---")
 
     with section("חציוני משך עד סיום", key="cp_dur") as (side, main, view):
-        st.caption("מפתיחה עד 15/03/2026 (בהיעדר תאריך סגירה בקובץ).")
+        st.caption("מצו פתיחת הליכים ועד תאריך הסטטוס האחרון (מועד הסיום בפועל).")
         dur = df[df["outcome"].isin(["הפטר לאלתר", "הפטר", "ביטול לאחר צו שיקום"])]
-        dur = dur[dur["months_since_opening"].notna()]
+        dur = dur[dur["months_to_end"].notna() & (dur["months_to_end"] >= 0)]
         with main:
             if dur.empty:
-                st.caption("אין תאריכי פתיחה לחישוב.")
+                st.caption("אין תאריכים לחישוב.")
             else:
                 agg = (
-                    dur.groupby("outcome")["months_since_opening"]
+                    dur.groupby("outcome")["months_to_end"]
                     .agg(["median", "mean", "count"])
                     .reset_index()
-                    .rename(columns={"outcome": "תוצאה", "median": "חציון",
+                    .rename(columns={"outcome": "סטטוס", "median": "חציון",
                                      "mean": "ממוצע", "count": "תיקים"})
                 )
                 agg["חציון"] = agg["חציון"].round(1)
                 agg["ממוצע"] = agg["ממוצע"].round(1)
                 if view == "chart":
-                    fig = px.bar(agg, x="תוצאה", y="חציון", text="חציון", color="תוצאה")
+                    fig = px.bar(agg, x="סטטוס", y="חציון", text="חציון", color="סטטוס")
                     fig.update_layout(showlegend=False, height=250,
                                       yaxis_title="חודשים", xaxis_title="")
                     wrap_x_labels(fig)

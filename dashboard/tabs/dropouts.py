@@ -10,7 +10,6 @@ DIMENSIONS = {
     "מחוז": "mahoz",
     "מגדר": "gender_label",
     "שנת פתיחה": "year",
-    "עיר": "city",
     "קבוצת גיל": "age_bin",
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
@@ -23,7 +22,7 @@ DIMENSIONS = {
 def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     st.subheader("נשירה — מי יוצא מההליך לפני צו שיקום")
     st.caption(
-        "נשירה מוגדרת כתיקים שלא הגיעו לצו שיקום (got_2shikum = 0 בקובץ המקראה). "
+        "נשירה מוגדרת כתיקים שלא הגיעו לצו שיקום. "
         "התיקים כוללים ביטול לפני צו שיקום ולא נגישים לצו תשלומים ארוך־טווח."
     )
 
@@ -40,7 +39,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     c1.metric("סך תיקים (בפילטר)", f"{n_total:,}")
     c2.metric("נשירה (ביטול לפני צו שיקום)", f"{n_drop:,}")
     c3.metric("שיעור נשירה", f"{rate_all:.1f}%")
-    c4.metric("ביטול לאחר צו שיקום (לייחוס)", f"{n_post:,}")
+    c4.metric("ביטול לאחר צו שיקום", f"{n_post:,}")
 
     st.markdown("---")
 
@@ -48,7 +47,6 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
         with side:
             dim_label = st.selectbox("פילוח לפי", list(DIMENSIONS.keys()), key="dr_dim")
             explain(DIMENSIONS.get(dim_label))
-            min_n = st.slider("מינימום תיקים בקבוצה", 5, 200, 10, key="dr_minn")
         dim = DIMENSIONS[dim_label]
         agg = (
             df.groupby(dim)
@@ -57,12 +55,12 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
             .rename(columns={dim: dim_label})
         )
         agg["שיעור נשירה %"] = (agg["נשירות"] / agg["תיקים"] * 100).round(1)
-        agg = agg[agg["תיקים"] >= min_n].sort_values("שיעור נשירה %", ascending=False)
+        agg = agg.sort_values("שיעור נשירה %", ascending=False)
         with main:
             if agg.empty:
-                st.caption("אין קבוצות שעומדות במינימום התיקים.")
+                st.caption("אין נתונים.")
             elif view == "chart":
-                fig = px.bar(agg.head(25), x=dim_label, y="שיעור נשירה %",
+                fig = px.bar(agg, x=dim_label, y="שיעור נשירה %",
                              text="שיעור נשירה %", color="שיעור נשירה %",
                              hover_data=["תיקים", "נשירות"],
                              color_continuous_scale="Reds")
@@ -87,18 +85,32 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
             if d1 == d2:
                 st.caption("בחר שני מימדים שונים.")
             else:
-                pivot = (
-                    df.groupby([DIMENSIONS[d1], DIMENSIONS[d2]])["is_dropout"]
-                    .mean().mul(100).round(1).reset_index()
-                    .pivot(index=DIMENSIONS[d1], columns=DIMENSIONS[d2], values="is_dropout")
-                )
+                # Rates per cell plus a "סה\"כ" row/column (the rate of each
+                # category over the other dimension) and the overall rate in
+                # the corner, so every cell can be compared to its total.
+                sub = df[[DIMENSIONS[d1], DIMENSIONS[d2], "is_dropout"]].dropna()
+                pivot = pd.crosstab(
+                    sub[DIMENSIONS[d1]], sub[DIMENSIONS[d2]],
+                    values=sub["is_dropout"].astype(float), aggfunc="mean",
+                    margins=True, margins_name="סה\"כ",
+                ).mul(100).round(1) if not sub.empty else pd.DataFrame()
+                if not pivot.empty:
+                    pivot.index = pivot.index.astype(str)
+                    pivot.columns = pivot.columns.astype(str)
+                    pivot.index.name, pivot.columns.name = d1, d2
                 if pivot.empty:
                     st.caption("אין נתונים.")
                 elif view == "chart":
+                    st.caption("השורה והעמודה \"סה\"כ\" — שיעור הנשירה הכולל של כל קטגוריה; "
+                               "בפינה — שיעור הנשירה הכללי.")
                     fig = px.imshow(pivot, text_auto=True, aspect="auto",
                                     color_continuous_scale="Reds",
                                     labels=dict(x=d2, y=d1, color="שיעור נשירה %"))
-                    fig.update_layout(height=300)
+                    n_rows, n_cols = pivot.shape
+                    # Dividers that set the totals apart from the cells.
+                    fig.add_hline(y=n_rows - 1.5, line_width=3, line_color="white")
+                    fig.add_vline(x=n_cols - 1.5, line_width=3, line_color="white")
+                    fig.update_layout(height=max(300, 60 * n_rows + 80))
                     st.plotly_chart(fig, use_container_width=True)
                 else:
                     st.dataframe(pivot, use_container_width=True)

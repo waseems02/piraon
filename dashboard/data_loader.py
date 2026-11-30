@@ -20,7 +20,7 @@ NEEMANIM_CACHE = DATA_DIR / ".df_neemanim_anon_211026.parquet"
 
 # app.py compares this to its own constant and re-imports this module (and
 # the tabs) if a server process is still holding an older copy in memory.
-DATA_VERSION = "211026-7"
+DATA_VERSION = "211026-9"
 
 CUTOFF_DATE = pd.Timestamp("2026-03-15")
 
@@ -117,7 +117,9 @@ def load_flat() -> pd.DataFrame:
     df["d_tzav_shikum"] = pd.to_datetime(
         df["d_tzav_shikum"], errors="coerce", dayfirst=True)
 
-    df["gender_label"] = df["gender"].map(GENDER_MAP).fillna("לא ידוע")
+    # No "לא ידוע" category for gender: the 10 cases with no gender stay empty,
+    # so charts show only גבר / אישה while the cases still count in totals.
+    df["gender_label"] = df["gender"].map(GENDER_MAP)
     df["sector_label"] = df["is_arab"].map(SECTOR_MAP).fillna("לא ידוע")
     df["siyua_label"] = df["is_siyua_bin"].map(SIYUA_MAP).fillna("לא ידוע")
     df["nechut_label"] = df["has_nechut_klalit"].map(NECHUT_MAP).fillna("לא ידוע")
@@ -126,6 +128,9 @@ def load_flat() -> pd.DataFrame:
 
     time_to_cutoff_days = (CUTOFF_DATE - df["d_tzav_ptichat_halichim"]).dt.days
     df["months_since_opening"] = time_to_cutoff_days / 30.44
+    # Time from opening to the latest status (the closing date for closed cases).
+    last_status = pd.to_datetime(df["d_last_status"], errors="coerce", dayfirst=True)
+    df["months_to_end"] = (last_status - df["d_tzav_ptichat_halichim"]).dt.days / 30.44
 
     df["is_closed"] = df["status_d_15032026"].isin(CLOSED_STATUSES)
 
@@ -218,7 +223,10 @@ def apply_filters(df: pd.DataFrame, filters: dict) -> pd.DataFrame:
         out = out[out["year"].isin(filters["years"])]
     if filters.get("mahoz"):
         out = out[out["mahoz"].isin(filters["mahoz"])]
-    if filters.get("gender_labels"):
+    # Filter only when a gender was deselected: with both selected, the cases
+    # with no gender must stay in (otherwise the total drops by 10).
+    known_genders = set(df["gender_label"].dropna().unique())
+    if filters.get("gender_labels") and not known_genders <= set(filters["gender_labels"]):
         out = out[out["gender_label"].isin(filters["gender_labels"])]
     if filters.get("statuses"):
         out = out[out["status_d_15032026"].isin(filters["statuses"])]

@@ -10,8 +10,8 @@ DIMENSIONS = {
     "מחוז": "mahoz",
     "מגדר": "gender_label",
     "שנת פתיחה": "year",
-    "תוצאה": "outcome",
-    "סטטוס": "status_d_15032026",
+    "סטטוס": "outcome",
+    "סטטוס במערכת": "status_d_15032026",
     "קבוצת גיל": "age_bin",
     "מגזר": "sector_label",
     "סיוע משפטי": "siyua_label",
@@ -96,7 +96,9 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
     is_pct = mode != "count"
     display = ct.copy()
     if is_pct:
-        display = display.applymap(lambda v: f"{v:.1f}%")
+        # DataFrame.applymap was removed in pandas 3 (the percentage modes
+        # crashed); DataFrame.map is the same element-wise operation.
+        display = display.map(lambda v: f"{v:.1f}%")
 
     display.index.name = row_label
     display.columns.name = col_label
