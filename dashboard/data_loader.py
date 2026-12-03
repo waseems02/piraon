@@ -20,7 +20,7 @@ NEEMANIM_CACHE = DATA_DIR / ".df_neemanim_anon_211026.parquet"
 
 # app.py compares this to its own constant and re-imports this module (and
 # the tabs) if a server process is still holding an older copy in memory.
-DATA_VERSION = "211026-9"
+DATA_VERSION = "211026-10"
 
 CUTOFF_DATE = pd.Timestamp("2026-03-15")
 
@@ -174,6 +174,11 @@ def load_neemanim() -> pd.DataFrame:
             if m not in df.columns:
                 df[m] = 0.0
             df[m] = df[m].fillna(0.0)
+        # The file has no count behind dropout_rate_2020; it is exactly
+        # bitul_2020 / dropout_rate_2020 (always a whole number).  Unknown when
+        # the rate is 0 (3 trustees, none with 30+ cases in the analysis).
+        rate = df["dropout_rate_2020"].where(df["dropout_rate_2020"] > 0)
+        df["cases_2020"] = (df["bitul_2020"] / rate).round().astype("Int64")
         return df
 
     # Fallback: compute aggregates from the flat file. load_flat() is cached,

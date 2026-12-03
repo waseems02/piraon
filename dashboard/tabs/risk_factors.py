@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from data_loader import empty_state
-from ui import section, styled_dataframe, wrap_x_labels, explain
+from ui import section, styled_dataframe, wrap_x_labels, explain, rtl_slider
 
 
 DIMENSIONS = {
@@ -40,7 +40,7 @@ def render(df: pd.DataFrame, df_neemanim: pd.DataFrame):
             explain(DIMENSIONS.get(d1_label))
             d2_label = st.selectbox("מימד שני", list(DIMENSIONS.keys()), index=1, key="rf_d2")
             explain(DIMENSIONS.get(d2_label))
-            min_n = st.slider("מינימום תיקים בקבוצה", 1, 100, 5, key="rf_minn")
+            min_n = rtl_slider("מינימום תיקים בקבוצה", 1, 100, 5, key="rf_minn")
         with main:
             if d1_label == d2_label:
                 st.caption("בחר שני מימדים שונים.")

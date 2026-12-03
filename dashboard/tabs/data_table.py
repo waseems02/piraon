@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+from ui import rtl_slider
 
 
 # Anonymous identifiers — shown first so each row can be traced back
@@ -87,7 +88,7 @@ def _render_cases(df: pd.DataFrame):
         min_dur, max_dur = 0, 100
         if df["duration_stage1_months"].notna().any():
             max_dur = int(df["duration_stage1_months"].max()) + 1
-        dur_range = st.slider("טווח משך שלב ביניים (חודשים)", 0, max_dur, (0, max_dur), key="dt_dur")
+        dur_range = rtl_slider("טווח משך שלב ביניים (חודשים)", 0, max_dur, (0, max_dur), key="dt_dur")
 
     sub = df.copy()
     if sel_out != "הכל":

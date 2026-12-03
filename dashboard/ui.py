@@ -58,6 +58,29 @@ def section(title: str, key: str, side_ratio: int = 1, main_ratio: int = 3):
         pass
 
 
+def rtl_slider(label, min_value, max_value, value, step=1, key=None):
+    """A slider that reads right-to-left: the smallest value sits on the right.
+
+    st.slider is left-to-right only (min on the left), which looks reversed in
+    this Hebrew layout, and mirroring it with CSS flips the picture but not the
+    mouse.  A select_slider over the values in descending order is drawn the
+    right way and still drags correctly.  `value` may be a number or a
+    (low, high) tuple; the result has the same shape.
+    """
+    opts = set(range(min_value, max_value + 1, step)) | {min_value, max_value}
+    if isinstance(value, tuple):
+        opts |= set(value)
+        default = (value[1], value[0])
+    else:
+        opts.add(value)
+        default = value
+    options = sorted(opts, reverse=True)
+    picked = st.select_slider(label, options=options, value=default, key=key)
+    if isinstance(picked, tuple):
+        return tuple(sorted(picked))
+    return picked
+
+
 def styled_dataframe(df, **kwargs):
     """Wrapper for st.dataframe with consistent defaults."""
     kwargs.setdefault("use_container_width", True)
@@ -145,8 +168,11 @@ VARIABLE_HELP = {
                    "תיקים שבוטלו לפני צו שיקום, מתוך כל התיקים בסינון."),
     "is_closed": ("סגורים",
                   "תיקים שסטטוס המערכת שלהם הוא סגור, הפטר, הפטר לאלתר או ביטול."),
-    "total_valid_cases": ("סה\"כ תיקים (נאמן)",
-                          "מספר התיקים של הנאמן בקובץ הנאמנים — היסטוריה מלאה 2015–2022, ולא רק תיקי המחקר."),
+    "cases_2020": ("תיקים (נאמן)",
+                   "מספר תיקי הנאמן מ־2020 ואילך — התיקים שעליהם מחושב שיעור הנשירה של הנאמן."),
+    "dropout_rate_2020": ("שיעור נשירה (נאמן)",
+                          "שיעור הביטולים מתוך תיקי הנאמן מ־2020 ואילך, כפי שמופיע בקובץ הנאמנים — "
+                          "אותו מדד שבמצגת."),
     "pct_150": ("% תשלום ₪150", "אחוז התיקים של הנאמן עם צו תשלומים של 150 ₪."),
     "pct_arab": ("% ערבים", "אחוז התיקים של הנאמן שבהם החייב מהמגזר הערבי."),
     "pct_siyua": ("% סיוע משפטי", "אחוז התיקים של הנאמן שהם תיקי סיוע משפטי."),
